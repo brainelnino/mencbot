@@ -26,6 +26,10 @@ describe.skipIf(!url || !key)('tenant interaction database rules',() => {
       const foreign=must(await db.rpc('enqueue_tenant_message',{_bot_id:other,_user:outsider,_update:1,_source_message:1,_body:'Other',_reply:88}));
       expect(must(await db.from('tenant_messages').select('reply_id').eq('id',foreign).single()).reply_id).toBeNull();
       const reaction={_bot_id:id,_user:recipient,_message:88,_emoji:'✅',_toggle:true,_update:3};
+      expect(must(await db.from('tenant_bots').select('vote_policy').eq('id',id).single()).vote_policy).toEqual({text:false,media:true});
+      expect((await db.rpc('react_tenant_message',reaction)).data).toBeNull();
+      expect((await db.rpc('tenant_owner_action',{_bot_id:id,_actor:outsider,_action:'votes_text'})).error).toBeTruthy();
+      must(await db.rpc('tenant_owner_action',{_bot_id:id,_actor:owner,_action:'votes_text'}));
       expect(must(await db.rpc('react_tenant_message',reaction))).toBe(parent);
       must(await db.rpc('react_tenant_message',reaction));
       expect(must(await db.from('tenant_reactions').select('emoji').eq('message_id',parent))).toHaveLength(1);

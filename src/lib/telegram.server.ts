@@ -868,10 +868,16 @@ async function likelyBlockedChats(currentMessageId: string): Promise<Set<number>
     let ids: Set<string> | null = null;
     for (const l of lists) {
       const cur = new Set((l.data ?? []).map((d) => String(d.member_id)));
-      ids = ids ? new Set([...ids].filter((x) => cur.has(x))) : cur;
+      if (ids === null) ids = cur;
+      else {
+        const previous: Set<string> = ids;
+        ids = new Set(Array.from(previous).filter((x: string) => cur.has(x)));
+      }
     }
     if (!ids || !ids.size) return new Set();
-    const oldest = new Date(recent[2]!.created_at).getTime();
+    const oldestMessage = recent[2];
+    if (!oldestMessage) return new Set();
+    const oldest = new Date(oldestMessage.created_at).getTime();
     const all = [...ids];
     const out = new Set<number>();
     const parts: string[][] = [];
@@ -880,7 +886,7 @@ async function likelyBlockedChats(currentMessageId: string): Promise<Set<number>
     for (const r of results) {
       for (const m of r.data ?? []) {
         const active = m.last_active_at ? new Date(m.last_active_at).getTime() : 0;
-        if (!(active > oldest)) out.add(m.telegram_user_id);
+        if (!(active > oldest) && m.telegram_user_id !== null) out.add(m.telegram_user_id);
       }
     }
     return out;
@@ -1065,7 +1071,7 @@ async function noticeFor(msg: { body: string | null; reply_to_id: string | null 
   const tags = [...new Set((msg.body?.match(/@([A-Za-z0-9]{1,12})/g) ?? []).map((s) => s.slice(1).toUpperCase()))].slice(0, 5);
   if (tags.length) {
     const { data: rows } = await db.from("members").select("telegram_user_id, public_identities!inner(label)").eq("status", "active").in("public_identities.label", tags);
-    for (const r of rows ?? []) tagged.add(r.telegram_user_id);
+    for (const r of rows ?? []) if (r.telegram_user_id !== null) tagged.add(r.telegram_user_id);
   }
   return (chatId: number) => {
     const replied = chatId === replyChat, mentioned = tagged.has(chatId);

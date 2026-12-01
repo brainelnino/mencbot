@@ -80,10 +80,10 @@ function AdminLayout() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t bg-sidebar py-1.5 md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-10 flex overflow-x-auto border-t bg-sidebar py-1.5 md:hidden">
         {NAV.map(({ to, label, icon: Icon }) => (
           <Link key={to} to={to} activeOptions={{ exact: to === "/admin" }}
-            className="flex flex-col items-center gap-0.5 rounded-md px-1.5 py-1 text-[9px] text-muted-foreground data-[status=active]:text-primary">
+            className="flex w-16 shrink-0 flex-col items-center gap-0.5 rounded-md px-1.5 py-1 text-[9px] text-muted-foreground data-[status=active]:text-primary">
             <Icon className="h-5 w-5" />
             <span className="max-w-14 truncate">{label.replace("Live Chat bot ", "")}</span>
           </Link>

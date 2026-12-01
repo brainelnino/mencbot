@@ -1,5 +1,5 @@
 import { escapeHtml, buildMessageHtml, voteKeyboard, withReactionFooter } from './telegram-format';
-import { parseVotePolicy, votesEnabled } from './vote-policy';
+import { parseTenantVotePolicy } from './platform-policy';
 
 export type TenantContent = { sender_label: string; body: string | null; media: string | null; metadata_notice: string | null; reply_label?: string | null; reply_body?: string | null };
 export function tenantMessageHtml(row: TenantContent, fallback = true, counts: Array<{emoji: string; total: number}> = []) {
@@ -9,7 +9,9 @@ export function tenantMessageHtml(row: TenantContent, fallback = true, counts: A
   return withReactionFooter(`${text}${notice}${escapeHtml(Array.from(row.body ?? '').slice(0, max - 450).join(''))}`, counts.filter(c => c.emoji !== '✅' && c.emoji !== '❌'));
 }
 export function tenantKeyboard(policy: unknown, media: string | null, counts: Array<{emoji: string; total: number}> = []) {
-  return votesEnabled(parseVotePolicy(policy), media) ? voteKeyboard(counts) : { inline_keyboard: [] };
+  const votes = parseTenantVotePolicy(policy);
+  const enabled = media === null ? votes.text : media === 'photo' && votes.media;
+  return enabled ? voteKeyboard(counts) : { inline_keyboard: [] };
 }
 
 /** Metadata is editable evidence, never a certified AI determination. Personal fields are excluded. */
