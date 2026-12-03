@@ -107,7 +107,7 @@ export function classifyUpdate(u: TgUpdate): Classified {
     if (gm?.[1] && cb.message && cb.message.chat.type === "private") {
       return { kind: "gender", userId: cb.from.id, chatId: cb.message.chat.id, messageId: cb.message.message_id, callbackId: cb.id, value: gm[1] as "f" | "m" };
     }
-    const mm = /^m:(me|name|setname|delname|perm|quiet|hist|search|home)$/.exec(cb.data ?? "");
+    const mm = /^m:(me|name|setname|delname|perm|quiet|hist|search|home|gender|setgf|setgm)$/.exec(cb.data ?? "");
     if (mm?.[1] && cb.message && cb.message.chat.type === "private") {
       return { kind: "menu", userId: cb.from.id, chatId: cb.message.chat.id, messageId: cb.message.message_id, callbackId: cb.id, action: mm[1] };
     }
