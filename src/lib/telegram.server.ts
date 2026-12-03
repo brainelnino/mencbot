@@ -141,7 +141,16 @@ async function genderOfUser(userId: number): Promise<Gender | null> {
   return v?.g === "f" || v?.g === "m" ? v.g : null;
 }
 
-const GENDER_QUESTION = "👋 Swali moja tu kabla ya kuanza:\n\n🟢 Mwanamke\n🔴 Mwanaume\n\nBonyeza chaguo lako. Rangi hiyo itaonekana kando ya namba yako, na haibadiliki baadaye.";
+/** Mara ngapi mtu anaweza kusahihisha jinsia baada ya chaguo la kwanza. */
+const MAX_GENDER_CHANGES = 2;
+
+/** Jinsia ya sasa na idadi ya marekebisho yaliyokwisha fanywa. */
+async function genderInfo(userId: number): Promise<{ g: Gender | null; n: number }> {
+  const v = await getSetting<{ g?: string; n?: number }>(`gender:${userId}`);
+  return { g: v?.g === "f" || v?.g === "m" ? v.g : null, n: typeof v?.n === "number" ? v.n : 0 };
+}
+
+const GENDER_QUESTION = "👋 Swali moja tu kabla ya kuanza:\n\n🟢 Mwanamke\n🔴 Mwanaume\n\nBonyeza chaguo lako. Rangi hiyo itaonekana kando ya namba yako. Ukikosea, unaweza kusahihisha baadaye kwenye /menu → Jinsia (mara 2 tu).";
 const genderKeyboard = { inline_keyboard: [[{ text: "🟢 Mwanamke", callback_data: "g:f" }, { text: "🔴 Mwanaume", callback_data: "g:m" }]] };
 
 /**
@@ -167,6 +176,7 @@ const menuKeyboard = (silent: boolean) => ({
     [{ text: "🆔 Mimi", callback_data: "m:me" }, { text: "✏️ Jina", callback_data: "m:name" }],
     [{ text: "🔐 Ruhusa", callback_data: "m:perm" }, { text: silent ? "🔕 Kimya ✅" : "🔔 Kimya", callback_data: "m:quiet" }],
     [{ text: "📜 Historia", callback_data: "m:hist" }, { text: "🔎 Tafuta", callback_data: "m:search" }],
+    [{ text: "⚧ Jinsia", callback_data: "m:gender" }],
   ],
 });
 
@@ -385,6 +395,18 @@ export async function handleUpdate(update: TgUpdate) {
             { inline_keyboard: [[{ text: "✏️ Weka", callback_data: "m:setname" }, { text: "🗑 Ondoa", callback_data: "m:delname" }], [{ text: "⬅️ Rudi", callback_data: "m:home" }]] },
           );
         };
+        const genderView = async () => {
+          const { g, n } = await genderInfo(c.userId);
+          const left = Math.max(0, MAX_GENDER_CHANGES - n);
+          const other: Gender = g === "m" ? "f" : "m";
+          const rows: { text: string; callback_data: string }[][] = [];
+          if (left > 0) rows.push([{ text: `${GENDER_EMOJI[other]} Badili kuwa ${other === "f" ? "Mwanamke" : "Mwanaume"}`, callback_data: other === "f" ? "m:setgf" : "m:setgm" }]);
+          rows.push([{ text: "⬅️ Rudi", callback_data: "m:home" }]);
+          await show(
+            `⚧ <b>Jinsia</b>\n\nSasa: ${g ? `${GENDER_EMOJI[g]} ${g === "f" ? "Mwanamke" : "Mwanaume"}` : "<i>haijachaguliwa</i>"}\nNafasi za kusahihisha zilizobaki: <b>${left}</b>\n\n<i>Rangi mpya itaonekana kwenye ujumbe mpya. Ujumbe wa zamani unabaki kama ulivyotumwa.</i>`,
+            { inline_keyboard: rows },
+          );
+        };
         const act = c.action;
         if (act === "me") {
           const { count } = await db.from("messages").select("id", { count: "exact", head: true }).eq("member_id", mem.id).filter("telegram_chat_message_ref->>private", "is", null);
@@ -404,6 +426,26 @@ export async function handleUpdate(update: TgUpdate) {
           await dropSetting(`nick:${c.userId}`);
           await answer("🗑 Jina limeondolewa");
           await nameView();
+        } else if (act === "gender") {
+          await answer();
+          await genderView();
+        } else if (act === "setgf" || act === "setgm") {
+          const next: Gender = act === "setgf" ? "f" : "m";
+          const info = await genderInfo(c.userId);
+          if (info.g === next) {
+            await answer("Tayari ni hivyo.");
+          } else if (info.g && info.n >= MAX_GENDER_CHANGES) {
+            await answer("Nafasi za kusahihisha zimeisha.");
+          } else {
+            try {
+              await putSetting(`gender:${c.userId}`, { g: next, n: info.g ? info.n + 1 : info.n });
+              await answer(`${GENDER_EMOJI[next]} Imebadilishwa`);
+            } catch (e) {
+              log("error", "gender_change_failed", { error: e instanceof Error ? e.message : JSON.stringify(e) });
+              await answer("⚠️ Imeshindikana. Jaribu tena.");
+            }
+          }
+          await genderView();
         } else if (act === "perm") {
           await answer();
           await show(await permissionsText(!!mem.can_send_restricted), backKeyboard);
@@ -868,16 +910,10 @@ async function likelyBlockedChats(currentMessageId: string): Promise<Set<number>
     let ids: Set<string> | null = null;
     for (const l of lists) {
       const cur = new Set((l.data ?? []).map((d) => String(d.member_id)));
-      if (ids === null) ids = cur;
-      else {
-        const previous: Set<string> = ids;
-        ids = new Set(Array.from(previous).filter((x: string) => cur.has(x)));
-      }
+      ids = ids ? new Set([...ids].filter((x) => cur.has(x))) : cur;
     }
     if (!ids || !ids.size) return new Set();
-    const oldestMessage = recent[2];
-    if (!oldestMessage) return new Set();
-    const oldest = new Date(oldestMessage.created_at).getTime();
+    const oldest = new Date(recent[2]!.created_at).getTime();
     const all = [...ids];
     const out = new Set<number>();
     const parts: string[][] = [];
@@ -886,7 +922,7 @@ async function likelyBlockedChats(currentMessageId: string): Promise<Set<number>
     for (const r of results) {
       for (const m of r.data ?? []) {
         const active = m.last_active_at ? new Date(m.last_active_at).getTime() : 0;
-        if (!(active > oldest) && m.telegram_user_id !== null) out.add(m.telegram_user_id);
+        if (!(active > oldest)) out.add(m.telegram_user_id);
       }
     }
     return out;
@@ -1071,7 +1107,7 @@ async function noticeFor(msg: { body: string | null; reply_to_id: string | null 
   const tags = [...new Set((msg.body?.match(/@([A-Za-z0-9]{1,12})/g) ?? []).map((s) => s.slice(1).toUpperCase()))].slice(0, 5);
   if (tags.length) {
     const { data: rows } = await db.from("members").select("telegram_user_id, public_identities!inner(label)").eq("status", "active").in("public_identities.label", tags);
-    for (const r of rows ?? []) if (r.telegram_user_id !== null) tagged.add(r.telegram_user_id);
+    for (const r of rows ?? []) tagged.add(r.telegram_user_id);
   }
   return (chatId: number) => {
     const replied = chatId === replyChat, mentioned = tagged.has(chatId);
