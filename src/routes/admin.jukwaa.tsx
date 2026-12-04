@@ -23,17 +23,17 @@ function PlatformPage() {
   });
   const sum = (k: keyof BotRow) => (bots.data ?? []).reduce((a, b) => a + Number(b[k]), 0);
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8">
       <PageHeader title="Jukwaa la bot" desc="Bot zote zilizounganishwa kupitia Bot Kuu — takwimu za jumla tu, bila taarifa binafsi." />
       {bots.isLoading ? <Loading /> : bots.error ? <ErrorState error={bots.error} /> : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            {([["Bot", bots.data!.length], ["Wanachama", sum("members")], ["Hai leo", sum("today")], ["Siku 7", sum("week")], ["Siku 30", sum("month")]] as const).map(([k, v]) => (
+            {([["Bot", (bots.data ?? []).length], ["Wanachama", sum("members")], ["Hai leo", sum("today")], ["Siku 7", sum("week")], ["Siku 30", sum("month")]] as const).map(([k, v]) => (
               <div key={k} className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{k}</p><p className="mt-2 font-display text-2xl font-bold">{v}</p></div>
             ))}
           </div>
-          {bots.data!.length === 0 ? <Empty title="Hakuna bot iliyounganishwa bado" hint="Bot zitaonekana hapa mtu akiunganisha TOKEN kwenye Bot Kuu." /> : (
-            <div className="space-y-3">{bots.data!.map((b) => <BotCard key={b.id} b={b} />)}</div>
+          {(bots.data ?? []).length === 0 ? <Empty title="Hakuna bot iliyounganishwa bado" hint="Bot zitaonekana hapa mtu akiunganisha TOKEN kwenye Bot Kuu." /> : (
+            <div className="space-y-3">{(bots.data ?? []).map((b) => <BotCard key={b.id} b={b} />)}</div>
           )}
         </>
       )}
@@ -58,7 +58,7 @@ function BotCard({ b }: { b: BotRow }) {
     <div className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="font-semibold">@{b.bot_username}</p>
+          <p className="break-all font-semibold">@{b.bot_username}</p>
           <p className="text-xs text-muted-foreground">Imesajiliwa {new Date(b.created_at).toLocaleDateString("sw-TZ")}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -71,7 +71,7 @@ function BotCard({ b }: { b: BotRow }) {
           <div key={k} className="rounded-lg bg-muted/40 p-2"><p className="font-display text-base font-bold">{v}</p><p className="text-muted-foreground">{k}</p></div>
         ))}
       </div>
-      {b.last_error && <p className="mt-2 truncate text-xs text-destructive">Hitilafu ya mwisho: {b.last_error}</p>}
+      {b.last_error && <p className="mt-2 truncate text-xs text-destructive">Hitilafu ya mwisho: Telegram imeripoti hitilafu ya utumaji.</p>}
     </div>
   );
 }
@@ -80,26 +80,30 @@ const EXTRA_LABELS: Record<"votes" | "new_bots", string> = { votes: "✅/❌ Vit
 
 function GlobalSettings() {
   const qc = useQueryClient();
+  const [saving,setSaving] = useState(false);
   const q = useQuery({
     queryKey: ["platform-policy"],
     queryFn: async () => { const { data, error } = await supabase.from("system_settings").select("value").eq("key", PLATFORM_POLICY_KEY).maybeSingle(); if (error) throw error; return parsePlatformPolicy(data?.value); },
   });
   async function set(k: keyof PlatformPolicy, v: boolean) {
-    const next = { ...q.data!, [k]: v };
+    if (!q.data || saving) return;
+    setSaving(true);
+    const next = { ...q.data, [k]: v };
     const { error } = await supabase.from("system_settings").upsert({ key: PLATFORM_POLICY_KEY, value: next, updated_at: new Date().toISOString() });
+    setSaving(false);
     if (error) { toast.error(error.message); return; }
     qc.setQueryData(["platform-policy"], next);
   }
   const labels = { ...POLICY_LABELS, ...EXTRA_LABELS } as Record<keyof PlatformPolicy, string>;
   return (
-    <section className="rounded-2xl border bg-card p-5">
+    <section className="border-t pt-6">
       <h2 className="text-sm font-semibold">Mipangilio ya jumla (bot zote)</h2>
       <p className="mt-1 text-xs text-muted-foreground">Ukizima kipengele hapa, kinazimwa kwenye bot zote mara moja — hata kama mmiliki wa bot amekiruhusu.</p>
       {q.isLoading ? <Loading /> : q.error ? <ErrorState error={q.error} /> : (
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {(Object.keys(labels) as (keyof PlatformPolicy)[]).map((k) => (
             <label key={k} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
-              {labels[k]}<Switch checked={q.data![k]} onCheckedChange={(v) => set(k, v)} />
+              {labels[k]}<Switch disabled={saving} checked={q.data?.[k] ?? false} onCheckedChange={(v) => set(k, v)} />
             </label>
           ))}
         </div>
@@ -120,15 +124,16 @@ function Feedback() {
     },
   });
   async function seen(id: string) {
-    await supabase.from("platform_feedback").update({ status: "seen" }).eq("id", id);
+    const {error} = await supabase.from("platform_feedback").update({ status: "seen" }).eq("id", id);
+    if(error) { toast.error(error.message); return; }
     qc.invalidateQueries({ queryKey: ["platform-feedback"] });
   }
   return (
     <section>
       <h2 className="mb-3 text-sm font-semibold">Ripoti kutoka kwa wamiliki wa bot</h2>
-      {q.isLoading ? <Loading /> : q.error ? <ErrorState error={q.error} /> : q.data!.length === 0 ? <Empty title="Hakuna ripoti bado" hint="Wamiliki wakituma mapendekezo, changamoto au pongezi kupitia Bot Kuu, zitaonekana hapa." /> : (
+      {q.isLoading ? <Loading /> : q.error ? <ErrorState error={q.error} /> : (q.data ?? []).length === 0 ? <Empty title="Hakuna ripoti bado" hint="Wamiliki wakituma mapendekezo, changamoto au pongezi kupitia Bot Kuu, zitaonekana hapa." /> : (
         <ul className="space-y-2">
-          {q.data!.map((f) => (
+          {(q.data ?? []).map((f) => (
             <li key={f.id} className="rounded-xl border bg-card p-4 text-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium">{KIND[f.kind]}{f.tenant_bots?.bot_username ? ` · @${f.tenant_bots.bot_username}` : ""}</span>
@@ -136,7 +141,7 @@ function Feedback() {
                   {f.status === "new" ? <Button size="sm" variant="outline" onClick={() => seen(f.id)}>Nimeiona</Button> : <Pill tone="ok">Imeonwa</Pill>}
                 </span>
               </div>
-              {f.body && <p className="mt-2 whitespace-pre-wrap">{f.body}</p>}
+              {f.body && <p className="mt-2 whitespace-pre-wrap break-words">{f.body}</p>}
               {f.photo_file_id && <FeedbackPhoto id={f.id} />}
               <time className="mt-2 block text-xs text-muted-foreground">{new Date(f.created_at).toLocaleString("sw-TZ")}</time>
             </li>
@@ -151,6 +156,6 @@ function FeedbackPhoto({ id }: { id: string }) {
   const fetchPhoto = useServerFn(getFeedbackPhoto);
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (url) return <img src={url} alt="Picha ya ripoti" className="mt-2 max-h-80 rounded-lg" />;
+  if (url) return <img src={url} alt="Picha ya ripoti" className="mt-2 max-h-80 max-w-full rounded-lg" />;
   return <Button size="sm" variant="ghost" className="mt-2" disabled={busy} onClick={async () => { setBusy(true); try { const r = await fetchPhoto({ data: { id } }); if (r.url) setUrl(r.url); else toast.error("Picha haipatikani"); } catch (e) { toast.error((e as Error).message); } setBusy(false); }}>🖼 Onyesha picha</Button>;
 }

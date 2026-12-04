@@ -1,3 +1,4 @@
+import { platformGuide as GUIDE, platformFeedbackKinds as FB_KINDS, platformFeedbackPrompt as PROMPT_FB } from "./i18n";
 // Server-only: platform (master) bot that lets anyone connect their own community bot, and the community bots themselves.
 // Owners manage everything inside Telegram; each owner only ever sees their own bot.
 import { botCall } from "./office.server";
@@ -5,7 +6,7 @@ import { type TgUpdate } from "./telegram-parse";
 import { parsePolicy, type ContentPolicy } from "./content-policy";
 import { escapeHtml } from "./telegram-format";
 import { handleCommunityUpdate, type CommunityBot } from './tenant-chat.server';
-import { parseVotePolicy } from './vote-policy';
+import { parseTenantVotePolicy } from './platform-policy';
 import { MAX_BOTS_PER_OWNER, PROMPT_TOKEN, PROMPT_WELCOME, TENANT_TOGGLES, WELCOME_MAX, isToken, togglePolicy } from "./platform-parse";
 
 async function admin() { return (await import("@/integrations/supabase/client.server")).supabaseAdmin; }
@@ -29,20 +30,12 @@ const homeKb = (has: boolean) => ({ inline_keyboard: has
   ? [[{ text: "⚙️ Bot yangu", callback_data: "p:my" }], ...commonRows]
   : [[{ text: "➕ Unganisha bot yangu", callback_data: "p:conn" }], ...commonRows] });
 const commonRows = [[{ text: "📖 Muongozo", callback_data: "p:help" }, { text: "📨 Tuma ripoti", callback_data: "p:fb" }]];
-const GUIDE: Record<string, [string, string]> = {
-  what: ["🤖 Bot inanisaidiaje?", "Bot yako inageuka kuwa <b>live chat ya siri</b>. Mwanachama akituma ujumbe au picha, inawafikia wanachama wote papo hapo — bila jina, username wala namba ya simu kuonekana. Inafaa kwa vikundi vya mada maalum: chuo, biashara, mtaa, michezo n.k."],
-  ids: ["🔢 Kwa nini namba na herufi?", "Kila anayejiunga anapewa utambulisho: kwanza namba <b>10–99</b>, zikiisha herufi <b>A–Z</b>, kisha <b>100+</b>. Hii inalinda faragha ya kila mtu huku watu wakiweza kutambuana kwenye mazungumzo. Wewe muundaji unaonekana kama <b>Admin</b>. Namba ni tofauti kwa kila bot."],
-  control: ["🛠 Ninaweza kudhibiti nini?", "Kupitia ⚙️ Bot yangu unaweza:\n• Kubadili ujumbe wa karibu\n• Kuruhusu/kuzuia picha, video, faili, sauti, link, namba za simu\n• Kuweka maneno yaliyokatazwa\n• Kuzuia au kurudisha mwanachama kwa utambulisho wake\n• Kuwasha/kuzima vitufe ✅/❌ kwenye maandishi au picha\n• Kuzima bot kwa muda au kubadili TOKEN"],
-  votes: ["✅ Vitufe vya maoni", "Kwa chaguo-msingi vitufe ✅/❌ viko kwenye <b>picha pekee</b>. Ukitaka viwe kwenye maandishi pia, nenda ⚙️ Bot yangu → <b>Kura: maandishi</b>. Kura hazionyeshi nani amebofya."],
-  privacy: ["🔒 Faragha", "Huoni data za bot za wengine, wala wao hawaoni zako. Hata wewe Admin huoni majina halisi ya wanachama — unaona utambulisho wao tu."],
-};
 const guideKb = () => ({ inline_keyboard: [...Object.entries(GUIDE).map(([k, [t]]) => [{ text: t, callback_data: `p:g:${k}` }]), [{ text: "🏠 Mwanzo", callback_data: "p:home" }]] });
-const FB_KINDS = { idea: "💡 Pendekezo", problem: "⚠️ Changamoto", praise: "🌟 Pongezi" } as const;
-const PROMPT_FB = "📨 Andika ripoti yako";
+
 
 function manageKb(t: TenantRow) {
   const p = parsePolicy(t.content_policy);
-  const votes = parseVotePolicy(t.vote_policy);
+  const votes = parseTenantVotePolicy(t.vote_policy);
   const toggles = TENANT_TOGGLES.map((x) => ({ text: `${p[x.key] ? "✅" : "🚫"} ${x.label}`, callback_data: `p:pol:${x.key}` }));
   const rows: { text: string; callback_data: string }[][] = [];
   for (let i = 0; i < toggles.length; i += 2) rows.push(toggles.slice(i, i + 2));
@@ -153,7 +146,11 @@ export async function handlePlatformUpdate(token: string, update: PlatformUpdate
     const photo = m.photo?.at(-1)?.file_id ?? null;
     if (!body && !photo) { await send(m.chat.id, "Tuma maandishi au picha."); return; }
     const bot = await myBot(user);
-    await db.from("platform_feedback").insert({ tg_user_id: user, bot_id: bot?.id ?? null, kind, body: body || null, photo_file_id: photo });
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`feedback:${token.split(':')[0]}:${update.update_id}`)));
+    const hex = Array.from(digest.slice(0,16),b => b.toString(16).padStart(2,'0')).join('');
+    const feedbackId = `${hex.slice(0,8)}-${hex.slice(8,12)}-4${hex.slice(13,16)}-a${hex.slice(17,20)}-${hex.slice(20,32)}`;
+    const { error } = await db.from("platform_feedback").upsert({ id:feedbackId, tg_user_id: user, bot_id: bot?.id ?? null, kind, body: body || null, photo_file_id: photo }, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw new Error('Ripoti haijahifadhiwa. Tafadhali jaribu tena.');
     await send(m.chat.id, "🙏 Asante! Ripoti yako imetufikia. Tutaipitia na kufanya maboresho.", { reply_markup: homeKb(!!bot) });
     return;
   }
