@@ -52,3 +52,36 @@ export const permissionLabels: Record<string, string> = {
   manage_admins: "Kusimamia wasimamizi",
   manage_settings: "Mipangilio ya mfumo",
 };
+
+export const platformGuide: Record<string, [string, string]> = {
+  what: ["🤖 Bot inanisaidiaje?", "Bot yako inageuka kuwa <b>live chat ya siri</b>. Mwanachama akituma ujumbe au picha, inawafikia wanachama wote papo hapo — bila jina, username wala namba ya simu kuonekana. Inafaa kwa vikundi vya mada maalum: chuo, biashara, mtaa, michezo n.k."],
+  ids: ["🔢 Kwa nini namba na herufi?", "Kila anayejiunga anapewa utambulisho: kwanza namba <b>10–99</b>, zikiisha herufi <b>A–Z</b>, kisha <b>100+</b>. Hii inalinda faragha ya kila mtu huku watu wakiweza kutambuana kwenye mazungumzo. Wewe muundaji unaonekana kama <b>Admin</b>. Namba ni tofauti kwa kila bot."],
+  control: ["🛠 Ninaweza kudhibiti nini?", "Kupitia ⚙️ Bot yangu unaweza:\n• Kubadili ujumbe wa karibu\n• Kuruhusu/kuzuia picha, video, faili, sauti, link, namba za simu\n• Kuweka maneno yaliyokatazwa\n• Kuzuia au kurudisha mwanachama kwa utambulisho wake\n• Kuwasha/kuzima vitufe ✅/❌ kwenye maandishi au picha\n• Kuzima bot kwa muda au kubadili TOKEN"],
+  votes: ["✅ Vitufe vya maoni", "Kwa chaguo-msingi vitufe ✅/❌ viko kwenye <b>picha pekee</b>. Ukitaka viwe kwenye maandishi pia, nenda ⚙️ Bot yangu → <b>Kura: maandishi</b>. Kura hazionyeshi nani amebofya."],
+  privacy: ["🔒 Faragha", "Huoni data za bot za wengine, wala wao hawaoni zako. Hata wewe Admin huoni majina halisi ya wanachama — unaona utambulisho wao tu."],
+};
+
+export const platformFeedbackKinds = { idea: "💡 Pendekezo", problem: "⚠️ Changamoto", praise: "🌟 Pongezi" } as const;
+export const platformFeedbackPrompt = "📨 Andika ripoti yako";
+
+export const tenantText = {
+  t0: 'Tuma /start kwanza.',
+  t1: 'Tuma /start kwanza ili kujiunga.',
+  t2: 'Admin',
+  t3: '⬅️ Rudi',
+  t4: '[Media]',
+  t5: 'Hakuna ujumbe wa wazi uliopatikana.',
+  t6: 'Tayari umechagua.',
+  t7: '✅ Imehifadhiwa',
+  t8: 'Nafasi za kusahihisha zimeisha.',
+  t9: 'Jibu ujumbe wako kisha andika /futa.',
+  t10: 'Unaweza kufuta ujumbe wako mwenyewe tu.',
+  t11: '🗑 Ujumbe wako umefutwa kwa wote.',
+  t12: 'halijawekwa',
+  t13: '✏️ Weka',
+  t14: '🗑 Ondoa',
+  t15: '🗑 Jina limeondolewa',
+  t16: '🟢 Mwanamke',
+  t17: '🔴 Mwanaume',
+  t18: '🔐 Ruhusa zako\n',
+} as const;

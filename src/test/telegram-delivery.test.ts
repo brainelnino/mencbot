@@ -10,7 +10,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
 } }));
 import { publishMessage } from "@/lib/telegram.server";
 
-beforeEach(() => {
+beforeEach(async () => {
+  await import("@/integrations/supabase/client.server");
   state.pending = true; state.sends = []; state.saved = [];
   state.policy = { text: true, media: true }; state.media = null;
   vi.stubEnv("LOVABLE_API_KEY", "test"); vi.stubEnv("TELEGRAM_API_KEY", "test");

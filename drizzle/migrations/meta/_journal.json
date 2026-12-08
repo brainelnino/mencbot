@@ -85,6 +85,13 @@
       "when": 1794124874095,
       "tag": "0011_platform_oversight",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796718586910,
+      "tag": "0012_tenant_member_menu",
+      "breakpoints": true
     }
   ]
 }
