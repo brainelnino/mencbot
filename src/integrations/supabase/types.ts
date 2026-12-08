@@ -950,6 +950,7 @@ export type Database = {
           last_error: string | null
           owner_tg_user_id: number
           platform_suspended: boolean
+          private_replies: boolean
           updated_at: string
           vote_policy: NonNullable<Json>
           webhook_secret: string
@@ -967,6 +968,7 @@ export type Database = {
           last_error?: string | null
           owner_tg_user_id: number
           platform_suspended?: boolean
+          private_replies?: boolean
           updated_at?: string
           vote_policy?: NonNullable<Json>
           webhook_secret: string
@@ -983,6 +985,7 @@ export type Database = {
           last_error?: string | null
           owner_tg_user_id?: number
           platform_suspended?: boolean
+          private_replies?: boolean
           updated_at?: string
           vote_policy?: NonNullable<Json>
           webhook_secret?: string
@@ -1036,29 +1039,44 @@ export type Database = {
       tenant_members: {
         Row: {
           bot_id: string
+          calc_at: string | null
           created_at: string
+          gender: string | null
+          gender_changes: number
           id: string
           label: string
           last_seen_at: string | null
+          nick: string | null
+          silent: boolean
           status: string
           tg_user_id: number
         }
         ComputedFields: never
         Insert: {
           bot_id: string
+          calc_at?: string | null
           created_at?: string
+          gender?: string | null
+          gender_changes?: number
           id?: string
           label: string
           last_seen_at?: string | null
+          nick?: string | null
+          silent?: boolean
           status?: string
           tg_user_id: number
         }
         Update: {
           bot_id?: string
+          calc_at?: string | null
           created_at?: string
+          gender?: string | null
+          gender_changes?: number
           id?: string
           label?: string
           last_seen_at?: string | null
+          nick?: string | null
+          silent?: boolean
           status?: string
           tg_user_id?: number
         }
@@ -1078,8 +1096,10 @@ export type Database = {
           bot_id: string
           created_at: string
           id: string
+          is_private: boolean
           media: string | null
           metadata_notice: string | null
+          removed: boolean
           reply_id: string | null
           sender_id: string
           sender_label: string
@@ -1093,8 +1113,10 @@ export type Database = {
           bot_id: string
           created_at?: string
           id?: string
+          is_private?: boolean
           media?: string | null
           metadata_notice?: string | null
+          removed?: boolean
           reply_id?: string | null
           sender_id: string
           sender_label: string
@@ -1107,8 +1129,10 @@ export type Database = {
           bot_id?: string
           created_at?: string
           id?: string
+          is_private?: boolean
           media?: string | null
           metadata_notice?: string | null
+          removed?: boolean
           reply_id?: string | null
           sender_id?: string
           sender_label?: string
@@ -1438,6 +1462,10 @@ export type Database = {
           _bot_id: string
           _value?: string
         }
+        Returns: Json
+      }
+      tenant_profile_action: {
+        Args: { _action: string; _bot: string; _user: number; _value?: string }
         Returns: Json
       }
       write_audit: {

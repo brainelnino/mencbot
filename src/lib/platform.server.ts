@@ -41,6 +41,7 @@ function manageKb(t: TenantRow) {
   for (let i = 0; i < toggles.length; i += 2) rows.push(toggles.slice(i, i + 2));
   return { inline_keyboard: [
     [{ text: "✏️ Ujumbe wa karibu", callback_data: "p:welcome" }],
+    [{text:`🔒 Jibu la siri: ${t.private_replies ? "✅" : "🚫"}`,callback_data:"p:privreply"}],
     ...rows,
     [{text:'🧹 Maneno yaliyokatazwa',callback_data:'p:words'},{text:'👥 Wanachama',callback_data:'p:members'}],
     [{text:'🚫 Zuia mwanachama',callback_data:'p:ban'},{text:'✅ Rudisha mwanachama',callback_data:'p:restore'}],
@@ -51,14 +52,14 @@ function manageKb(t: TenantRow) {
 }
 
 async function myBot(owner: number) {
-  const { data, error } = await (await admin()).from("tenant_bots").select("id,bot_username,bot_token,welcome_message,content_policy,is_active,owner_tg_user_id,blocked_words,vote_policy,platform_suspended").eq("owner_tg_user_id", owner).maybeSingle();
+  const { data, error } = await (await admin()).from("tenant_bots").select("id,bot_username,bot_token,welcome_message,content_policy,is_active,owner_tg_user_id,blocked_words,vote_policy,platform_suspended,private_replies").eq("owner_tg_user_id", owner).maybeSingle();
   if (error) throw error;
   return data as TenantRow | null;
 }
 
 async function manageText(t: TenantRow) {
   const { count } = await (await admin()).from("tenant_members").select("id", { count: "exact", head: true }).eq("bot_id", t.id);
-  return `⚙️ <b>@${escapeHtml(t.bot_username)}</b>\nHali: ${(t as {platform_suspended?: boolean}).platform_suspended ? "⛔ Imesimamishwa na jukwaa" : t.is_active ? "🟢 Hai" : "⏸ Imezimwa"}\nWanachama: <b>${count ?? 0}</b>\n\nUjumbe wa karibu:\n<blockquote>${escapeHtml(t.welcome_message)}</blockquote>\n✅ = inaruhusiwa · 🚫 = imezuiwa`;
+  return `⚙️ <b>@${escapeHtml(t.bot_username)}</b>\nHali: ${(t as {platform_suspended?: boolean}).platform_suspended ? "⛔ Imesimamishwa na jukwaa" : t.is_active ? "🟢 Hai" : "⏸ Imezimwa"}\n🔒 Jibu la siri: ${t.private_replies ? "IMEWASHWA" : "IMEZIMWA"}\nWanachama: <b>${count ?? 0}</b>\n\nUjumbe wa karibu:\n<blockquote>${escapeHtml(t.welcome_message)}</blockquote>\n✅ = inaruhusiwa · 🚫 = imezuiwa`;
 }
 
 /** Handles the master bot: connect a bot by TOKEN, then manage it with buttons. */
@@ -85,6 +86,10 @@ export async function handlePlatformUpdate(token: string, update: PlatformUpdate
     if (data === "p:home") { await edit(homeText(), homeKb(!!bot)); return; }
     if (!bot) { await edit("Bado huna bot. Bofya ➕ kuunganisha.", homeKb(false)); return; }
     if (data === "p:my") { await edit(await manageText(bot), manageKb(bot)); return; }
+    if(data === "p:privreply") {
+      const {error} = await db.rpc('tenant_profile_action',{_bot:bot.id,_user:user,_action:'private_replies'}); if(error) throw error;
+      const fresh = await myBot(user); if(fresh) await edit(await manageText(fresh),manageKb(fresh)); return;
+    }
     if (data === "p:welcome") { await send(chat, PROMPT_WELCOME, { reply_markup: { force_reply: true } }); return; }
     if (data === 'p:words' || data === 'p:ban' || data === 'p:restore') {
       const prompt = data === 'p:words' ? `${PROMPT_WORDS}\n\nSasa: ${escapeHtml((bot.blocked_words ?? []).join(', ') || 'Hakuna')}\nTuma - kufuta yote.` : data === 'p:ban' ? PROMPT_BAN : PROMPT_RESTORE;
@@ -207,7 +212,7 @@ async function connectBot(token: string, chat: number, user: number, newToken: s
   if (!id) throw new Error('Bot was not saved');
   try {
     await botCall(newToken, "setWebhook", { url: tenantUrl(origin, id), secret_token: secret, allowed_updates: ["message", "callback_query", "message_reaction"], drop_pending_updates: true });
-    await botCall(newToken, "setMyCommands", { commands: [{ command: "start", description: "Jiunge na upate namba yako" }] }).catch(() => undefined);
+    await botCall(newToken, "setMyCommands", { commands: [{ command: "start", description: "Jiunge na upate namba yako" },{command:"menu",description:"Menyu na utambulisho"},{command:"historia",description:"Ujumbe wa jamii"},{command:"tafuta",description:"Tafuta ujumbe"},{command:"kimya",description:"Arifa bila sauti"},{command:"futa",description:"Futa ujumbe wako"}] }).catch(() => undefined);
   } catch (e) {
     await db.from("tenant_bots").update({ is_active: false, last_error: e instanceof Error ? e.message.slice(0, 300) : "error" }).eq("id", id);
     await send("❌ Imeshindikana kuwasha bot. Jaribu tena baadaye.");

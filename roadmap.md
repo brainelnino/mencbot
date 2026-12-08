@@ -24,3 +24,6 @@
 - [ ] Verify new community reply/reaction and image captions in real Telegram; requires participating Telegram accounts and original image uploads.
 
 - [ ] Complete photo-only defaults, master bot guide/feedback, owner platform statistics, suspension and global restrictions; verify permissions and flows.
+
+- [x] Community menu, gender, nickname, private reply switch, calculator, silent mode and scoped history/search/delete; database/unit tests and preview pass.
+- [ ] Verify community menu and private/public Reply with real Telegram accounts after publishing.

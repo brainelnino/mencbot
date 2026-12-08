@@ -63,3 +63,25 @@ export const platformGuide: Record<string, [string, string]> = {
 
 export const platformFeedbackKinds = { idea: "💡 Pendekezo", problem: "⚠️ Changamoto", praise: "🌟 Pongezi" } as const;
 export const platformFeedbackPrompt = "📨 Andika ripoti yako";
+
+export const tenantText = {
+  t0: 'Tuma /start kwanza.',
+  t1: 'Tuma /start kwanza ili kujiunga.',
+  t2: 'Admin',
+  t3: '⬅️ Rudi',
+  t4: '[Media]',
+  t5: 'Hakuna ujumbe wa wazi uliopatikana.',
+  t6: 'Tayari umechagua.',
+  t7: '✅ Imehifadhiwa',
+  t8: 'Nafasi za kusahihisha zimeisha.',
+  t9: 'Jibu ujumbe wako kisha andika /futa.',
+  t10: 'Unaweza kufuta ujumbe wako mwenyewe tu.',
+  t11: '🗑 Ujumbe wako umefutwa kwa wote.',
+  t12: 'halijawekwa',
+  t13: '✏️ Weka',
+  t14: '🗑 Ondoa',
+  t15: '🗑 Jina limeondolewa',
+  t16: '🟢 Mwanamke',
+  t17: '🔴 Mwanaume',
+  t18: '🔐 Ruhusa zako\n',
+} as const;

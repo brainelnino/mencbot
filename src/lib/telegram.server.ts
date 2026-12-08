@@ -1,3 +1,4 @@
+import { type Gender, GENDER_EMOJI, MAX_GENDER_CHANGES, GENDER_QUESTION, genderKeyboard, labelWithNick, NICK_RE, menuKeyboard } from "./telegram-profile";
 // Server-only Telegram service. Never import from browser code.
 import { NAME_PROMPT, SEARCH_PROMPT, calculate, classifyUpdate, findBlockedTerm, hasLink, hasPhone, hasUsername, normalizeEntities, type MediaType, type TgEntity, type TgUpdate } from "./telegram-parse";
 import { contentRejection, parsePolicy } from "./content-policy";
@@ -78,8 +79,8 @@ async function brandName() {
   return data || "Live Chat bot";
 }
 
-async function votePolicy() {
-  const { data, error } = await (await admin()).from("system_settings").select("value").eq("key", "vote_policy").maybeSingle();
+async function votePolicy(db?: Awaited<ReturnType<typeof admin>>) {
+  const { data, error } = await (db ?? await admin()).from("system_settings").select("value").eq("key", "vote_policy").maybeSingle();
   if (error) throw error;
   return parseVotePolicy(data?.value);
 }
@@ -116,9 +117,9 @@ async function toggleSilent(userId: number): Promise<boolean> {
 }
 
 /** Chat zote zilizowasha hali ya kimya. */
-async function silentChats(): Promise<Set<number>> {
+async function silentChats(db?: Awaited<ReturnType<typeof admin>>): Promise<Set<number>> {
   try {
-    const { data } = await (await admin()).from("system_settings").select("key").like("key", "silent:%").limit(2000);
+    const { data } = await (db ?? await admin()).from("system_settings").select("key").like("key", "silent:%").limit(2000);
     return new Set((data ?? []).map((r) => Number(String(r.key).slice(7))).filter((n) => Number.isFinite(n)));
   } catch (e) {
     log("warn", "silent_lookup_failed", { error: e instanceof Error ? e.message : JSON.stringify(e) });
@@ -133,25 +134,16 @@ async function nickOfUser(userId: number): Promise<string | null> {
 
 // ---- Jinsia (🟢 mwanamke, 🔴 mwanaume): huulizwa mara moja wakati wa kujisajili ----
 
-type Gender = "f" | "m";
-const GENDER_EMOJI: Record<Gender, string> = { f: "🟢", m: "🔴" };
-
 async function genderOfUser(userId: number): Promise<Gender | null> {
   const v = await getSetting<{ g?: string }>(`gender:${userId}`);
   return v?.g === "f" || v?.g === "m" ? v.g : null;
 }
 
 /** Mara ngapi mtu anaweza kusahihisha jinsia baada ya chaguo la kwanza. */
-const MAX_GENDER_CHANGES = 2;
-
-/** Jinsia ya sasa na idadi ya marekebisho yaliyokwisha fanywa. */
 async function genderInfo(userId: number): Promise<{ g: Gender | null; n: number }> {
   const v = await getSetting<{ g?: string; n?: number }>(`gender:${userId}`);
   return { g: v?.g === "f" || v?.g === "m" ? v.g : null, n: typeof v?.n === "number" ? v.n : 0 };
 }
-
-const GENDER_QUESTION = "👋 Swali moja tu kabla ya kuanza:\n\n🟢 Mwanamke\n🔴 Mwanaume\n\nBonyeza chaguo lako. Rangi hiyo itaonekana kando ya namba yako. Ukikosea, unaweza kusahihisha baadaye kwenye /menu → Jinsia (mara 2 tu).";
-const genderKeyboard = { inline_keyboard: [[{ text: "🟢 Mwanamke", callback_data: "g:f" }, { text: "🔴 Mwanaume", callback_data: "g:m" }]] };
 
 /**
  * Muonekano wa utambulisho:
@@ -160,25 +152,7 @@ const genderKeyboard = { inline_keyboard: [[{ text: "🟢 Mwanamke", callback_da
  *  - ana jinsia tu → "🟢12"
  * Jina na jinsia vilivyohifadhiwa kwenye ujumbe wakati ulipotumwa (`nick`, `g`).
  */
-function labelWithNick(label: string, ref: unknown) {
-  const r = ref as { nick?: unknown; g?: unknown } | null;
-  const g = r?.g === "f" || r?.g === "m" ? GENDER_EMOJI[r.g] : "";
-  const n = typeof r?.nick === "string" && r.nick ? ` · ${r.nick}` : "";
-  return `${g}${label}${n}`;
-}
-
-const NICK_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{1,19}$/u;
-
 // ---- Menyu (dashboard ya vitufe) ----
-
-const menuKeyboard = (silent: boolean) => ({
-  inline_keyboard: [
-    [{ text: "🆔 Mimi", callback_data: "m:me" }, { text: "✏️ Jina", callback_data: "m:name" }],
-    [{ text: "🔐 Ruhusa", callback_data: "m:perm" }, { text: silent ? "🔕 Kimya ✅" : "🔔 Kimya", callback_data: "m:quiet" }],
-    [{ text: "📜 Historia", callback_data: "m:hist" }, { text: "🔎 Tafuta", callback_data: "m:search" }],
-    [{ text: "⚧ Jinsia", callback_data: "m:gender" }],
-  ],
-});
 
 const backKeyboard = { inline_keyboard: [[{ text: "⬅️ Rudi", callback_data: "m:home" }]] };
 
@@ -899,9 +873,9 @@ async function waitForEarlier(updateId: number | null) {
  * Chat ambazo zimekosa kupokea ujumbe 3 mfululizo (bot imezuiwa) na mwenyewe hajaandika au kubonyeza /start tangu hapo.
  * Hizi zinarukwa ili zisipoteze muda; zikirudi kwa kuandika zinaanza kupokea tena.
  */
-async function likelyBlockedChats(currentMessageId: string): Promise<Set<number>> {
+async function likelyBlockedChats(currentMessageId: string, client?: Awaited<ReturnType<typeof admin>>): Promise<Set<number>> {
   try {
-    const db = await admin();
+    const db = client ?? await admin();
     const { data: recent } = await db.from("messages").select("id, created_at").eq("processing_status", "published").neq("id", currentMessageId)
       .filter("telegram_chat_message_ref->>private", "is", null)
       .order("created_at", { ascending: false }).limit(3);
@@ -946,7 +920,7 @@ export async function publishMessage(messageId: string) {
   const entities = entitiesOf(src.telegram_chat_message_ref);
   const poll = pollOf(src.telegram_chat_message_ref);
   const announce = announceOf(src.telegram_chat_message_ref);
-  const [policy, notice, blocked, silent] = await Promise.all([votePolicy(), noticeFor(src), likelyBlockedChats(messageId), silentChats(), waitForEarlier(src.source_update_id)]);
+  const [policy, notice, blocked, silent] = await Promise.all([votePolicy(db), noticeFor(src,db), likelyBlockedChats(messageId,db), silentChats(db), waitForEarlier(src.source_update_id)]);
   const markup = announce
     ? (announce.details ? { reply_markup: { inline_keyboard: [[{ text: "📋 View Details", callback_data: "a:d" }]] } } : {})
     : poll
@@ -1096,8 +1070,8 @@ function origRef(v: unknown): { chat_id: number; message_id: number } | null {
 }
 
 /** Hurudisha kazi inayotoa mstari wa arifa (jibu/tag) kwa kila mpokeaji. */
-async function noticeFor(msg: { body: string | null; reply_to_id: string | null }) {
-  const db = await admin();
+async function noticeFor(msg: { body: string | null; reply_to_id: string | null }, client?: Awaited<ReturnType<typeof admin>>) {
+  const db = client ?? await admin();
   let replyChat: number | null = null;
   if (msg.reply_to_id) {
     const { data: parent } = await db.from("messages").select("telegram_chat_message_ref").eq("id", msg.reply_to_id).maybeSingle();
